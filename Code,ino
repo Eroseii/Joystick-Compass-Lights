@@ -1,0 +1,93 @@
+/*
+ * Joystick + 9 LEDs (AUTO-CALIBRATED)
+ * Fixes constant NW LED issue
+ */
+
+const int PIN_VRX = A0;
+const int PIN_VRY = A1;
+const int PIN_SW  = 2;
+
+const int LED_N  = 3;
+const int LED_NE = 4;
+const int LED_E  = 5;
+const int LED_SE = 6;
+const int LED_S  = 7;
+const int LED_SW = 8;
+const int LED_W  = 9;
+const int LED_NW = 10;
+const int LED_BTN = 11;
+
+const int LED_PINS[] = { LED_N, LED_NE, LED_E, LED_SE, LED_S, LED_SW, LED_W, LED_NW };
+const int NUM_LEDS = 8;
+
+const int DEADZONE = 120;
+
+int centerX = 512;
+int centerY = 512;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(PIN_SW, INPUT_PULLUP);
+
+  for (int i = 0; i < NUM_LEDS; i++) {
+    pinMode(LED_PINS[i], OUTPUT);
+    digitalWrite(LED_PINS[i], LOW);
+  }
+
+  pinMode(LED_BTN, OUTPUT);
+
+  // ===== AUTO CALIBRATION =====
+  delay(1000); // give joystick time to settle
+
+  long sumX = 0;
+  long sumY = 0;
+
+  for (int i = 0; i < 100; i++) {
+    sumX += analogRead(PIN_VRX);
+    sumY += analogRead(PIN_VRY);
+    delay(5);
+  }
+
+  centerX = sumX / 100;
+  centerY = sumY / 100;
+
+  Serial.print("Center X: ");
+  Serial.println(centerX);
+  Serial.print("Center Y: ");
+  Serial.println(centerY);
+}
+
+void loop() {
+
+  int rawX = analogRead(PIN_VRX);
+  int rawY = analogRead(PIN_VRY);
+
+  int x = rawX - centerX;
+  int y = rawY - centerY;
+
+  if (abs(x) < DEADZONE) x = 0;
+  if (abs(y) < DEADZONE) y = 0;
+
+  bool inDeadzone = (x == 0 && y == 0);
+
+  allLedsOff();
+
+  bool swPressed = (digitalRead(PIN_SW) == LOW);
+  digitalWrite(LED_BTN, swPressed ? HIGH : LOW);
+
+  if (!inDeadzone) {
+    float angle = atan2(x, -y) * 180.0 / PI;
+    if (angle < 0) angle += 360;
+
+    int dir = (int)((angle + 22.5) / 45.0) % 8;
+    digitalWrite(LED_PINS[dir], HIGH);
+  }
+
+  delay(30);
+}
+
+void allLedsOff() {
+  for (int i = 0; i < NUM_LEDS; i++) {
+    digitalWrite(LED_PINS[i], LOW);
+  }
+}
